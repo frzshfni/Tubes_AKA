@@ -41,7 +41,7 @@ def load_dataset(filename):
 #UI menggunakan streamlit
 st.set_page_config(page_title="Analisis Kompleksitas Algoritma", layout="centered")
 st.title("Studi perbandingan efisiensi pencocokan string pada algoritma iteratif vs rekursif")
-st.caption("Sumber data: kaggle.com/datasets/ibamibrahim/indonesian-news-title · gutenberg.org")
+st.caption("Sumber data: kaggle.com/datasets/ibamibrahim/indonesian-news-title")
 
 try:
     dataset = load_dataset(NAMA_FILE_CSV)
@@ -80,9 +80,11 @@ if st.button("Hitung", type="primary"):
     if not kata:
         st.warning("Kata kunci tidak boleh kosong.")
         st.stop()
+    if len(kata.split()) > 1:
+        st.warning("Masukkan 1 kata saja (tanpa spasi).")
+        st.stop()
 
     data_uji = dataset[:n_input]
-
 
     variasi_n = [1, 10, 50, 100, 250, 500, 1000, 2000, 3000, 5000]
     daftar_n = [u for u in variasi_n if u <= len(dataset)]
@@ -114,10 +116,13 @@ if st.button("Hitung", type="primary"):
         with st.expander("Tabel Running Time Keseluruhan Input Size (Iteratif)"):
             tabel_iter_semua = []
             for ukuran in daftar_n:
-                potongan = dataset[:ukuran]
-                t0 = time.perf_counter()
-                hitung_iteratif(potongan, kata, ukuran)
-                t_iter = (time.perf_counter() - t0) * 1000
+                if ukuran == n_input:
+                    t_iter = waktu_iter
+                else:
+                    potongan = dataset[:ukuran]
+                    t0 = time.perf_counter()
+                    hitung_iteratif(potongan, kata, ukuran)
+                    t_iter = (time.perf_counter() - t0) * 1000
                 tabel_iter_semua.append({
                     "Input Size (n)": ukuran,
                     "Iteratif (ms)": round(t_iter, 4),
@@ -150,13 +155,16 @@ if st.button("Hitung", type="primary"):
         with st.expander("Tabel Running Time Keseluruhan Input Size (Rekursif)"):
             tabel_rek_semua = []
             for ukuran in daftar_n:
-                potongan = dataset[:ukuran]
-                try:
-                    t0 = time.perf_counter()
-                    hitung_rekursif(potongan, kata, ukuran)
-                    t_rek = (time.perf_counter() - t0) * 1000
-                except RecursionError:
-                    t_rek = None
+                if ukuran == n_input:
+                    t_rek = waktu_rek
+                else:
+                    potongan = dataset[:ukuran]
+                    try:
+                        t0 = time.perf_counter()
+                        hitung_rekursif(potongan, kata, ukuran)
+                        t_rek = (time.perf_counter() - t0) * 1000
+                    except RecursionError:
+                        t_rek = None
                 tabel_rek_semua.append({
                     "Input Size (n)": ukuran,
                     "Rekursif (ms)": round(t_rek, 4) if t_rek is not None else None,
@@ -178,6 +186,9 @@ if st.button("Hitung", type="primary"):
             st.error("Batas rekursi terlampaui. Coba perkecil nilai n.")
             st.stop()
 
+        if jumlah_iter != jumlah_rek:
+            st.warning(f"Perhatian: hasil iteratif ({jumlah_iter}) dan rekursif ({jumlah_rek}) berbeda.")
+
         m1, m2, m3 = st.columns(3)
         m1.metric("Jumlah Judul yang Cocok", f"{jumlah_iter} judul")
         m2.metric("Running Time Iteratif", f"{waktu_iter:.4f} ms")
@@ -196,23 +207,29 @@ if st.button("Hitung", type="primary"):
             tabel_banding_spesifik,
             x="Input Size (n)",
             y=["Iteratif (ms)", "Rekursif (ms)"],
+            color=["#FFB3C6", "#A0C4FF"],
+            stack=False,
         )
 
         with st.expander("Tabel & Grafik Perbandingan Keseluruhan Input Size"):
             tabel_banding_semua = []
             for ukuran in daftar_n:
-                potongan = dataset[:ukuran]
+                if ukuran == n_input:
+                    t_iter = waktu_iter
+                    t_rek = waktu_rek
+                else:
+                    potongan = dataset[:ukuran]
 
-                t0 = time.perf_counter()
-                hitung_iteratif(potongan, kata, ukuran)
-                t_iter = (time.perf_counter() - t0) * 1000
-
-                try:
                     t0 = time.perf_counter()
-                    hitung_rekursif(potongan, kata, ukuran)
-                    t_rek = (time.perf_counter() - t0) * 1000
-                except RecursionError:
-                    t_rek = None
+                    hitung_iteratif(potongan, kata, ukuran)
+                    t_iter = (time.perf_counter() - t0) * 1000
+
+                    try:
+                        t0 = time.perf_counter()
+                        hitung_rekursif(potongan, kata, ukuran)
+                        t_rek = (time.perf_counter() - t0) * 1000
+                    except RecursionError:
+                        t_rek = None 
 
                 tabel_banding_semua.append({
                     "Input Size (n)": ukuran,
@@ -225,6 +242,7 @@ if st.button("Hitung", type="primary"):
                 tabel_banding_semua,
                 x="Input Size (n)",
                 y=["Iteratif (ms)", "Rekursif (ms)"],
+                color=["#FFB3C6", "#A0C4FF"],
             )
 
     components.html(
